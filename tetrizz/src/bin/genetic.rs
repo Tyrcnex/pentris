@@ -13,7 +13,7 @@ use std::io::Write;
 
 fn gen_queue(bags: u32) -> Vec<Piece> {
     let mut rng = rand::rng();
-    let bag = [Piece::I5, Piece::L5, Piece::J5, Piece::Z5, Piece::S5, Piece::U5, Piece::OZ, Piece::OS, Piece::TS, Piece::TZ, Piece::TL, Piece::TJ, Piece::JJ, Piece::LL, Piece::X5, Piece::T5, Piece::V5, Piece::W5];
+    let bag = [Piece::H00, Piece::H01, Piece::H02, Piece::H03, Piece::H04, Piece::H05, Piece::H06, Piece::H07, Piece::H08, Piece::H09, Piece::H10, Piece::H11, Piece::H12, Piece::H13, Piece::H14, Piece::H15, Piece::H16, Piece::H17, Piece::H18, Piece::H19, Piece::H20, Piece::H21, Piece::H22, Piece::H23, Piece::H24, Piece::H25, Piece::H26, Piece::H27, Piece::H28, Piece::H29, Piece::H30, Piece::H31, Piece::H32, Piece::H33, Piece::H34, Piece::H35, Piece::H36, Piece::H37, Piece::H38, Piece::H39, Piece::H40, Piece::H41, Piece::H42, Piece::H43, Piece::H44, Piece::H45, Piece::H46, Piece::H47, Piece::H48, Piece::H49, Piece::H50, Piece::H51, Piece::H52, Piece::H53, Piece::H54, Piece::H55, Piece::H56, Piece::H57, Piece::H58, Piece::H59];
     let mut queue: Vec<Piece> = vec![];
     for _ in 0..bags {
         let mut new_bag = bag.to_vec();
@@ -23,9 +23,9 @@ fn gen_queue(bags: u32) -> Vec<Piece> {
     queue
 }
 
-pub fn eval_fitness(queue: Vec<Piece>, weights: [f32; 12]) -> f32 {
+pub fn eval_fitness(queue: Vec<Piece>, weights: [f32; 10]) -> f32 {
     const GAMES_PLAYED: usize = 2;
-    const MOVES_MADE: usize = 500;
+    const MOVES_MADE: usize = 1000;
 
     let mut fitnesses: Vec<f32> = vec![];
     let eval = Eval::from(weights);
@@ -40,7 +40,7 @@ pub fn eval_fitness(queue: Vec<Piece>, weights: [f32; 12]) -> f32 {
         };
         let mut score = 0;
         for _ in 0..MOVES_MADE {
-            let loc = search(&game, test_queue.clone(), &eval, 6, 2000, 0);
+            let loc = search(&game, test_queue.clone(), &eval, 6, 1000, 0);
 
 
 
@@ -89,10 +89,10 @@ pub fn eval_fitness(queue: Vec<Piece>, weights: [f32; 12]) -> f32 {
                 }
             }
 
-            // score += [0, 1, 2, 4, 6, 10][info.lines_cleared as usize];
-            if game.b2b > score {
-                score = game.b2b;
-            }
+            score += [0, 1, 2, 4, 6, 15, 30][info.lines_cleared as usize];
+            // if game.b2b > score {
+            //     score = game.b2b;
+            // }
 
             test_queue.remove(0);
 
@@ -106,21 +106,21 @@ pub fn eval_fitness(queue: Vec<Piece>, weights: [f32; 12]) -> f32 {
     fitnesses.iter().sum::<f32>() / GAMES_PLAYED as f32
 }
 
-pub fn normalized(weights: [f32; 12]) -> [f32; 12] {
+pub fn normalized(weights: [f32; 10]) -> [f32; 10] {
     let mag = weights.iter().fold(0.0, |a,b| a + b * b).sqrt() / 1000.0;
     weights.map(|x| x / mag)
 }
 
 #[derive(Clone, Debug)]
 pub struct Agent {
-    pub weights: [f32; 12],
+    pub weights: [f32; 10],
     pub fitness: f32
 }
 
 impl Agent {
     fn new_random() -> Self {
         let mut rng = rand::rng();
-        let mut arr = [0f32; 12];
+        let mut arr = [0f32; 10];
         for x in &mut arr {
             *x = rng.random_range(-1.0..=1.0);
         }

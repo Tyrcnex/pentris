@@ -15,12 +15,12 @@ pub struct Eval {
     dependencies: f32,
     i_dependencies: f32,
     spikes: f32,
-    b2b_clear: f32,
-    b2b_break: f32,
+    // b2b_clear: f32,
+    // b2b_break: f32,
 }
 
 impl Eval {
-    pub fn from(arr: [f32; 12]) -> Self {
+    pub fn from(arr: [f32; 10]) -> Self {
         Self {
             max_height: arr[0],
             max_height_half: arr[1],
@@ -32,8 +32,8 @@ impl Eval {
             dependencies: arr[7],
             i_dependencies: arr[8],
             spikes: arr[9],
-            b2b_clear: arr[10],
-            b2b_break: arr[11]
+            // b2b_clear: arr[10],
+            // b2b_break: arr[11]
         }
     }
 
@@ -117,9 +117,9 @@ impl Eval {
         + self.depth4 * depth4 as f32
         + self.dependencies * dependencies as f32
         + self.i_dependencies * i_dependencies as f32
-        + self.spikes * spikes as f32
-        + self.b2b_clear * b2b_clear as u8 as f32
-        + self.b2b_break * b2b_break as u8 as f32;
+        + self.spikes * spikes as f32;
+        // + self.b2b_clear * b2b_clear as u8 as f32
+        // + self.b2b_break * b2b_break as u8 as f32;
 
         let mut rng = rand::rng();
         let noise = 0.03 * rng.random_range(-res.abs()..=res.abs());

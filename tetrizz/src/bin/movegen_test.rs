@@ -9,5 +9,5 @@ fn main() {
         combo: 0,
         incoming_garbage: 0
     };
-    println!("{:?}", movegen_piece(&game.board, Piece::T5, true));
+    // println!("{:?}", movegen_piece(&game.board, Piece::T5, true));
 }

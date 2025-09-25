@@ -52,14 +52,7 @@ pub fn movegen<'a>(board: &'a Board, piece1: Piece, piece2: Piece, force: bool) 
 }
 
 pub fn movegen_piece(board: &Board, piece: Piece, force: bool) -> ArrayVec<PieceLocation, 128> {
-    match piece {
-        Piece::X5 => movegen_piece_o(board, force),
-        p => movegen_piece_nospin(board, ROT.map(|r| CollisionMap::new(board, p, r)), p, force),
-    }
-}
-
-fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, force: bool) -> ArrayVec<PieceLocation, 128> {
-    // let cm = ROT.map(|r| CollisionMap::new(board, piece, r));
+    let cm = ROT.map(|r| CollisionMap::new(board, piece, r));
     let mut searched = cm.clone().map(|x| x.as_board());
     let mut to_search: [Board; 4] = std::array::from_fn(|_| Board::new());
 
@@ -124,13 +117,8 @@ fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, forc
                 remaining |= xrot_idx!(x, rot as usize);
 
                 // moveset[rot as usize][x] |= bb!(y);
-                if match piece {
-                    Piece::I5 | Piece::JJ | Piece::LL => rot == Rotation::North || rot == Rotation::East,
-                    _ => true
-                } {
-                    moves.push(PieceLocation { piece, x: x as i8, y: y as i8, rotation: unsafe { std::mem::transmute(rot as u8) }, spin: Spin::None });
-                    max_moves += (!col & ((col << 1) | 1)).count_ones() - 1;
-                }
+                moves.push(PieceLocation { piece, x: x as i8, y: y as i8, rotation: unsafe { std::mem::transmute(rot as u8) }, spin: Spin::None });
+                max_moves += (!col & ((col << 1) | 1)).count_ones() - 1;
             }
         }
         if max_moves == 0 {
@@ -153,17 +141,12 @@ fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, forc
         // harddrops
         let mut m = to_search[rot][x] & (cm[rot][x] << 1) & !searched[rot][x];
         if m > 0 {
-            let canonical_rot = match piece {
-                Piece::I5 | Piece::JJ | Piece::LL => rot & 1,
-                _ => rot
-            };
-
-            m &= !moveset[canonical_rot][x];
+            m &= !moveset[rot][x];
             if m != 0 {
-                moveset[canonical_rot][x] |= m;
+                moveset[rot][x] |= m;
                 max_moves -= m.count_ones();
                 while m != 0 {
-                    moves.push(PieceLocation { piece, x: x as i8, y: m.trailing_zeros() as i8, rotation: unsafe { std::mem::transmute(canonical_rot as u8) }, spin: if fullspinmap[canonical_rot][x] & (m & m.wrapping_neg()) == 0 { Spin::None } else { Spin::Full }});
+                    moves.push(PieceLocation { piece, x: x as i8, y: m.trailing_zeros() as i8, rotation: unsafe { std::mem::transmute(rot as u8) }, spin: if fullspinmap[rot][x] & (m & m.wrapping_neg()) == 0 { Spin::None } else { Spin::Full }});
                     m &= m - 1;
                 }
                 if max_moves == 0 {
@@ -189,16 +172,15 @@ fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, forc
         }
 
         let mut current = to_search[rot][x];
-        for to in [(rot + 1) & 3, rot.wrapping_sub(1) & 3] {
-            let from: Rotation = unsafe { std::mem::transmute(rot as u8) };
-            let to: Rotation = unsafe { std::mem::transmute(to as u8) };
-            for (kx, ky) in kicks(piece, from, to) {
+        let nrot: Rotation = unsafe { std::mem::transmute(rot as u8) };
+        for (to, kicks) in [(nrot.rotate_right(), asc_cw), (nrot.rotate_left(), asc_ccw)] {
+            for (kx, ky) in kicks {
                 let nx = x as i8 + kx;
                 if nx < 0 || nx > 9 {
                     continue;
                 }
 
-                const THRES: i8 = 4;
+                const THRES: i8 = 5;
                 let mut m = ((current << (ky + THRES)) >> THRES) & !cm[to as usize][nx as usize];
                 current ^= (m << THRES) >> (ky + THRES);
 
@@ -210,25 +192,27 @@ fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, forc
             }
         }
 
-        let mut current = to_search[rot][x];
-        let from: Rotation = unsafe { std::mem::transmute(rot as u8) };
-        let to: Rotation = unsafe { std::mem::transmute(((rot + 2) & 3) as u8) };
-        for (kx, ky) in kicks_180(piece, from, to) {
-            let nx = x as i8 + kx;
-            if nx < 0 || nx > 9 {
-                continue;
-            }
+        // let mut current = to_search[rot][x];
+        // for to in [(rot + 1) & 3, rot.wrapping_sub(1) & 3] {
+        //     let from: Rotation = unsafe { std::mem::transmute(rot as u8) };
+        //     let to: Rotation = unsafe { std::mem::transmute(to as u8) };
+        //     for (kx, ky) in kicks(piece, from, to) {
+        //         let nx = x as i8 + kx;
+        //         if nx < 0 || nx > 9 {
+        //             continue;
+        //         }
 
-            const THRES: i8 = 4;
-            let mut m = ((current << (ky + THRES)) >> THRES) & !cm[to as usize][nx as usize];
-            current ^= (m << THRES) >> (ky + THRES);
+        //         const THRES: i8 = 5;
+        //         let mut m = ((current << (ky + THRES)) >> THRES) & !cm[to as usize][nx as usize];
+        //         current ^= (m << THRES) >> (ky + THRES);
 
-            m &= !searched[to as usize][nx as usize];
-            if m != 0 {
-                to_search[to as usize][nx as usize] |= m;
-                remaining |= xrot_idx!(nx as usize, to);
-            }
-        }
+        //         m &= !searched[to as usize][nx as usize];
+        //         if m != 0 {
+        //             to_search[to as usize][nx as usize] |= m;
+        //             remaining |= xrot_idx!(nx as usize, to);
+        //         }
+        //     }
+        // }
 
         searched[rot][x] |= to_search[rot][x];
         to_search[rot][x] = 0;
@@ -238,103 +222,12 @@ fn movegen_piece_nospin(board: &Board, cm: [CollisionMap; 4], piece: Piece, forc
     moves
 }
 
-fn movegen_piece_o(board: &Board, force: bool) -> ArrayVec<PieceLocation, 128> {
-    let cm = CollisionMap::new(board, Piece::X5, Rotation::North);
-    
-    // this part will only represent 10 bits now since rotation isn't needed, so a u16 is sufficient.
-    let mut remaining: u16 = 0;
-    let mut to_search: Board = Board::new();
-    let mut searched = cm.clone().as_board();
-
-    let mut max_moves = 0;
-
-    let mut moves: ArrayVec<PieceLocation, 128> = ArrayVec::new();
-
-    if board.max_height() > SPAWN_ROW - 3 {
-        let spawn = if force {
-            let s = !cm[SPAWN_COL] & (!0 << SPAWN_ROW);
-            s & s.wrapping_neg() // gets lowest bit. cursed overflow technique imo
-        } else { !cm[SPAWN_COL] & bb!(SPAWN_ROW) };
-        
-        if spawn != 0 {
-            return moves;
-        }
-
-        let spawn_bit = 1 << SPAWN_COL;
-        remaining |= spawn_bit;
-        to_search[SPAWN_COL] |= spawn;
-    } else {
-        for x in 0..10 {
-            let col = cm[x];
-            if col > (!0 >> 4) {
-                continue;
-            }
-            let y = 64 - col.leading_zeros();
-            let surface = bb_low!(SPAWN_ROW) & !bb_low!(y);
-
-            to_search[x] = surface;
-            searched[x] |= surface;
-            remaining |= 1 << x;
-
-            moves.push(PieceLocation { piece: Piece::X5, x: x as i8, y: y as i8, rotation: Rotation::North, spin: Spin::None });
-            max_moves += (!col & ((col << 1) | 1)).count_ones() - 1;
-        }
-        if max_moves == 0 {
-            return moves;
-        }
-    }
-
-    while remaining != 0 {
-        let x = remaining.trailing_zeros() as usize;
-
-        // non-inf sdf softdrops
-        let mut m = (to_search[x] >> 1) & !to_search[x] & !searched[x];
-        while (m & to_search[x]) != m {
-            to_search[x] |= m;
-            m = (m >> 1) & !searched[x];
-        }
-
-        // harddrops
-        let mut m = to_search[x] & ((cm[x] << 1) | 1) & !searched[x];
-        if m > 0 {
-            max_moves -= m.count_ones();
-            while m > 0 {
-                moves.push(PieceLocation { piece: Piece::X5, x: x as i8, y: m.trailing_zeros() as i8, rotation: Rotation::North, spin: Spin::None });
-                m &= m - 1;
-            }
-            if max_moves == 0 {
-                return moves;
-            }
-        }
-
-        // horizontal shifts
-        if x > 0 {
-            let m = to_search[x] & !searched[x - 1];
-            if m != 0 {
-                to_search[x - 1] |= m;
-                remaining |= 1 << (x - 1);
-            }
-        }
-        if x < 9 {
-            let m = to_search[x] & !searched[x + 1];
-            if m != 0 {
-                to_search[x + 1] |= m;
-                remaining |= 1 << (x + 1);
-            }
-        }
-
-        searched[x] |= to_search[x];
-        to_search[x] = 0;
-        remaining ^= 1 << x;
-    }
-
-    moves
-}
+const asc_ccw: [(i8, i8); 22] = [(0,0),(1,0),(0,-1),(1,-1),(0,-2),(1,-2),(2,0),(2,-1),(2,-2),(-1,0),(-1,-1),(0,1),(1,1),(2,1),(-1,-2),(-2,0),(0,2),(1,2),(2,2),(-2,-1),(-2,-2),(-1,1)];
+const asc_cw: [(i8, i8); 22] = [(0,0),(-1,0),(0,-1),(-1,-1),(0,-2),(-1,-2),(-2,0),(-2,-1),(-2,-2),(1,0),(1,-1),(0,1),(-1,1),(-2,1),(1,-2),(2,0),(0,2),(-1,2),(-2,2),(2,-1),(2,-2),(1,1)];
 
 const fn kicks(piece: Piece, from: Rotation, to: Rotation) -> [(i8, i8); 5] {
     match piece {
-        Piece::X5 => [(0, 0); 5], // just be careful not to rotate the O piece at all lol
-        Piece::I5 => match (from, to) {
+        Piece::H59 => match (from, to) {
             (Rotation::East, Rotation::North) => [(-1, 0),(-2, 0),(1, 0),(-2, -2),(1, 1)],
             (Rotation::East, Rotation::South) => [(0, -1),(-1, -1),(2, -1),(-1, 1),(2, -2)],
             (Rotation::South, Rotation::East) => [(0, 1),(-2, 1),(1, 1),(-2, 2),(1, -1)],
@@ -354,26 +247,6 @@ const fn kicks(piece: Piece, from: Rotation, to: Rotation) -> [(i8, i8); 5] {
             (Rotation::West, Rotation::South) => [(0, 0),(-1, 0),(-1, -1),(0, 2),(-1, 2)],
             (Rotation::North, Rotation::East) => [(0, 0),(-1, 0),(-1, 1),(0, -2),(-1, -2)],
             (Rotation::North, Rotation::West) => [(0, 0),(1, 0),(1, 1),(0, -2),(1, -2)],
-            _ => panic!() // this should never happen lol
-        }
-    }
-}
-
-const fn kicks_180(piece: Piece, from: Rotation, to: Rotation) -> [(i8, i8); 6] {
-    match piece {
-        Piece::X5 => [(0, 0); 6], // just be careful not to rotate the O piece at all lol
-        Piece::I5 => match (from, to) {
-            (Rotation::East, Rotation::West) => [(-1, -1),(0, -1),(-1, -1),(-1, -1),(-1, -1),(-1, -1)],
-            (Rotation::South, Rotation::North) => [(-1, 1),(-1, 0),(-1, 1),(-1, 1),(-1, 1),(-1, 1)],
-            (Rotation::West, Rotation::East) => [(1, 1),(0, 1),(1, 1),(1, 1),(1, 1),(1, 1)],
-            (Rotation::North, Rotation::South) => [(1, -1),(1, 0),(1, -1),(1, -1),(1, -1),(1, -1)],
-            _ => panic!() // this should never happen lol
-        },
-        _ => match (from, to) {
-            (Rotation::East, Rotation::West) => [(0, 0),(1, 0),(1, 2),(1, 1),(0, 2),(0, 1)],
-            (Rotation::South, Rotation::North) => [(0, 0),(0, -1),(-1, -1),(1, -1),(-1, 0),(1, 0)],
-            (Rotation::West, Rotation::East) => [(0, 0),(-1, 0),(-1, 2),(-1, 1),(0, 2),(0, 1)],
-            (Rotation::North, Rotation::South) => [(0, 0),(0, 1),(1, 1),(-1, 1),(1, 0),(-1, 0)],
             _ => panic!() // this should never happen lol
         }
     }

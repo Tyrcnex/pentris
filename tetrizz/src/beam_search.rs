@@ -41,9 +41,9 @@ pub fn search(root: &Game, queue: Vec<Piece>, eval: &Eval, depth: usize, width: 
     for (id, loc) in search_loc.iter().enumerate() {
         let mut game = root.clone();
         let placement_info = game.advance(queue[0], loc);
-        if !placement_info.b2b_clear && placement_info.lines_cleared > 0 {
-            continue;
-        }
+        // if !placement_info.b2b_clear && placement_info.lines_cleared > 0 {
+        //     continue;
+        // }
         if !game.can_spawn_piece(queue[1]) {
             continue;
         }
@@ -56,9 +56,9 @@ pub fn search(root: &Game, queue: Vec<Piece>, eval: &Eval, depth: usize, width: 
             for loc in movegen(&node.game.board, queue[idx], node.game.hold.unwrap_or_else(|| queue[idx + 1]), true) {
                 let mut game = node.game.clone();
                 let placement_info = game.advance(queue[idx], &loc);
-                if !placement_info.b2b_clear && placement_info.lines_cleared > 0 {
-                    continue;
-                }
+                // if !placement_info.b2b_clear && placement_info.lines_cleared > 0 {
+                //     continue;
+                // }
                 if !game.can_spawn_piece(queue[idx + 1]) {
                     continue;
                 }
